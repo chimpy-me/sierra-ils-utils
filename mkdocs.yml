@@ -65,6 +65,7 @@ nav:
           - Suppression (BCODE3 / ICODE2): reference/quirks/suppression.md
           - Scoped records (campus_code): reference/quirks/scoped-records.md
           - Patron validation (validate): reference/quirks/patron-validate.md
+          - Staff user validation (users/validate): reference/quirks/users-validate.md
   - Explanation:
       - Why writes have side effects: explanation/sierra-rest-thin-projection.md
       - Why MARC exports lose item data: explanation/marc-record-size-and-embedded-item-data.md

@@ -1,7 +1,8 @@
 # Write semantics
 
-How `PUT` actually behaves when you modify a record. Read this before you write anything back to
-Sierra — it's where the costly surprises live.
+How `PUT` actually behaves when you modify a record — and what `POST` won't let you do in the
+first place. Read this before you write anything back to Sierra — it's where the costly surprises
+live.
 
 ## PUT `phones` is additive, not replacement
 
@@ -85,6 +86,51 @@ type, but that dimension was not swept. An earlier draft of this page called the
 replacement", then "merge" — both were partial views of the per-tag-group rule. Behaviour is
 deployment- and version-specific; re-run the probe on your own system before relying on it —
 see [Verify write semantics on your deployment](../../how-to/verify-write-semantics.md).
+
+## `notes` is rejected on create; the same content writes as a `varFields` entry
+
+**Behavior:** `POST patrons/` rejects a top-level `notes` key outright — the whole call fails with
+`400` `code 115` *Invalid JSON*, `"field(s) unknown : notes."`. The same content is accepted by
+`PUT patrons/{id}` as a `varFields` entry at `fieldTag: "x"` (`204`) and is stored **byte-exact**.
+So a note cannot ride the create: making a patron that *has* a note is necessarily **two writes**,
+and there is a window between them in which the record exists without it.
+
+**Type:** Bug-or-quirk. The asymmetry is undocumented, and it does **not** generalise — `pin`, for
+one, is accepted on the create.
+
+**How to handle:** Create first, then PUT the varField, and treat the pair as one operation. If
+anything downstream depends on the note being present — an audit line, a telemetry stamp, a
+provenance marker — the caller has to enforce that between the two calls; nothing in the API will.
+Order matters: issue the PUT before any other process can act on the new record.
+
+Two cautions. First, don't read this as "the create body only takes a minimal field set" — the
+rejection is field-specific, so probe each field you care about rather than assuming. Second, the
+PUT below is safe on a *newly created* record because it has no `x` fields yet; on an existing
+record the same call would rewrite that whole tag group and drop any other `x` fields, per
+[PUT `varFields` replaces per `fieldTag` group](write-semantics.md#put-varfields-replaces-per-fieldtag-group)
+above. Send the keepers alongside it.
+
+```python
+# 1. Create. Do NOT include a top-level `notes` key — it fails the entire call:
+#    400 code 115 "Invalid JSON ... field(s) unknown : notes."
+resp = client.request("POST", "patrons/", json=create_body)   # no `notes`
+
+# 2. Write the note as a varField, in a second call:
+resp = client.request(
+    "PUT", f"patrons/{record_num}",
+    json={"varFields": [{"fieldTag": "x", "content": note}]},
+)
+resp.status_code == 204   # stored byte-exact
+```
+
+**How we know:** *Tested against API `v6` · sierra-test · 2026-08-25/26* with purpose-built, then
+deleted, test patrons. `POST patrons/` carrying a top-level `notes` key returned `400` `code 115`
+with `"field(s) unknown : notes."`; the identical call without that key succeeded — returning `200`,
+notably, not `201`. A following `PUT patrons/{id}` with
+`{"varFields": [{"fieldTag": "x", "content": ...}]}` returned `204`, and the content read back
+byte-identical at 127 characters. That the rejection is field-specific rather than a blanket
+restriction on the create body was confirmed on the same endpoint: a `pin` sent on the create was
+accepted (`200`), and the stored PIN then validated.
 
 ## A successful PUT returns `204`, not `200`
 

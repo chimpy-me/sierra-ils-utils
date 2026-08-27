@@ -31,6 +31,7 @@ Every quirk is a card with the same four lines:
 |---|---|---|
 | PUT `phones` is additive, not replacement | Bug-or-quirk | [Write semantics](write-semantics.md) |
 | PUT `varFields` replaces per `fieldTag` group (not whole-array, not merge) | By design | [Write semantics](write-semantics.md) |
+| `notes` is rejected on patron create; the same content writes as a `varFields` entry | Bug-or-quirk | [Write semantics](write-semantics.md) |
 | A successful PUT returns `204`, not `200` | By design | [Write semantics](write-semantics.md) |
 | `fixedFields` PUT requires `label` beside `value` | By design | [Write semantics](write-semantics.md) |
 | PUT rejects ~9 read-only top-level fields | By design | [Write semantics](write-semantics.md) |
@@ -64,6 +65,7 @@ Every quirk is a card with the same four lines:
 | `record_num` is non-unique in `record_metadata` (one row per scope) | By design | [Scoped records](scoped-records.md) |
 | `validate` `caseSensitivity` defaults to `true` — rejects mixed-case identifiers | By design | [Patron validation](patron-validate.md) |
 | `validate` checks only the first 8 characters of the PIN | Bug-or-quirk | [Patron validation](patron-validate.md) |
+| `users/validate` takes lowercase `username`/`password`; camelCase reads as *missing* | Bug-or-quirk | [Staff user validation](users-validate.md) |
 
 ## Discovering quirks yourself
 
