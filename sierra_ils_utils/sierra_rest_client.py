@@ -12,6 +12,40 @@ import httpx
 logger = logging.getLogger(__name__)
 
 
+# Methods RFC 9110 defines as idempotent: replaying one cannot change the
+# server's state beyond what the first attempt already did.
+_IDEMPOTENT_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "PUT", "DELETE"})
+
+# The connection was never established, so Sierra never saw the request.
+# Replaying it cannot duplicate anything, whatever the method.
+_UNDELIVERED = (
+    httpx.ConnectError,
+    httpx.ConnectTimeout,
+    httpx.PoolTimeout,
+)
+
+# The request went out but we never learned what happened to it. Sierra may
+# have processed it. Only replay when replaying is safe.
+_OUTCOME_UNKNOWN = (
+    httpx.ReadTimeout,
+    httpx.WriteTimeout,
+    httpx.ReadError,
+    httpx.WriteError,
+    httpx.RemoteProtocolError,
+)
+
+
+def _replay_is_safe(method: str, idempotent: bool | None) -> bool:
+    """Whether a request may be sent a second time.
+
+    Sierra expresses Create List queries as POST, so method alone is not the
+    whole story -- an explicit `idempotent` lets a read-shaped write opt in.
+    """
+    if idempotent is not None:
+        return idempotent
+    return method.upper() in _IDEMPOTENT_METHODS
+
+
 def _validate_retry_knobs(retries: int, backoff_factor: float) -> None:
     """`retries` counts total attempts, so anything under 1 would run the
     attempt loop zero times and fall off the end returning None."""
@@ -156,6 +190,7 @@ class SierraRESTClient:
         *,
         retries: int | None = None,
         backoff_factor: float | None = None,
+        idempotent: bool | None = None,
         **kwargs: Any,
     ) -> httpx.Response:
         """
@@ -167,6 +202,7 @@ class SierraRESTClient:
             self.backoff_factor if backoff_factor is None else backoff_factor
         )
         _validate_retry_knobs(retries, backoff_factor)
+        replay_safe = _replay_is_safe(method, idempotent)
 
         for attempt in range(retries):
             try:
@@ -199,6 +235,13 @@ class SierraRESTClient:
 
                 # Check if it's a 5xx transient error
                 if 500 <= response.status_code < 600:
+                    if not replay_safe:
+                        logger.warning(
+                            "Sync request got %d on a non-replayable %s; returning "
+                            "it rather than risking a duplicate.",
+                            response.status_code, method
+                        )
+                        return response
                     if attempt < retries - 1:
                         backoff_time = backoff_factor * (2 ** attempt)
                         logger.warning(
@@ -217,8 +260,33 @@ class SierraRESTClient:
                 # For any other code (including 2xx, 3xx, or other 4xx) return
                 return response
 
-            except (httpx.ReadTimeout, httpx.ConnectTimeout) as exc:
-                logger.warning("Timeout on sync attempt %d/%d: %s", attempt + 1, retries, str(exc))
+            except _OUTCOME_UNKNOWN as exc:
+                # The request reached the wire; Sierra may have acted on it.
+                if not replay_safe:
+                    logger.error(
+                        "%s on a non-replayable %s %s; not retrying, because the "
+                        "request may already have been processed.",
+                        type(exc).__name__, method, url
+                    )
+                    raise
+                logger.warning(
+                    "%s on sync attempt %d/%d: %s",
+                    type(exc).__name__, attempt + 1, retries, str(exc)
+                )
+                if attempt < retries - 1:
+                    backoff_time = backoff_factor * (2 ** attempt)
+                    logger.debug("Retrying in %.2f seconds...", backoff_time)
+                    time.sleep(backoff_time)
+                else:
+                    logger.error("Maximum sync retries reached. Raising exception.")
+                    raise
+
+            except _UNDELIVERED as exc:
+                # Never got a connection, so nothing can have been duplicated.
+                logger.warning(
+                    "%s on sync attempt %d/%d: %s",
+                    type(exc).__name__, attempt + 1, retries, str(exc)
+                )
                 if attempt < retries - 1:
                     backoff_time = backoff_factor * (2 ** attempt)
                     logger.debug("Retrying in %.2f seconds...", backoff_time)
@@ -234,6 +302,7 @@ class SierraRESTClient:
         *,
         retries: int | None = None,
         backoff_factor: float | None = None,
+        idempotent: bool | None = None,
         **kwargs: Any,
     ) -> httpx.Response:
         """
@@ -245,6 +314,7 @@ class SierraRESTClient:
             self.backoff_factor if backoff_factor is None else backoff_factor
         )
         _validate_retry_knobs(retries, backoff_factor)
+        replay_safe = _replay_is_safe(method, idempotent)
 
         for attempt in range(retries):
             try:
@@ -276,6 +346,13 @@ class SierraRESTClient:
 
                 # -- Handle 5xx (transient server errors) --
                 if 500 <= response.status_code < 600:
+                    if not replay_safe:
+                        logger.warning(
+                            "Async request got %d on a non-replayable %s; returning "
+                            "it rather than risking a duplicate.",
+                            response.status_code, method
+                        )
+                        return response
                     if attempt < retries - 1:
                         backoff_time = backoff_factor * (2 ** attempt)
                         logger.warning(
@@ -295,8 +372,33 @@ class SierraRESTClient:
                 # return the response immediately.
                 return response
 
-            except (httpx.ReadTimeout, httpx.ConnectTimeout) as exc:
-                logger.warning("Timeout on async attempt %d/%d: %s", attempt + 1, retries, str(exc))
+            except _OUTCOME_UNKNOWN as exc:
+                # The request reached the wire; Sierra may have acted on it.
+                if not replay_safe:
+                    logger.error(
+                        "%s on a non-replayable %s %s; not retrying, because the "
+                        "request may already have been processed.",
+                        type(exc).__name__, method, url
+                    )
+                    raise
+                logger.warning(
+                    "%s on async attempt %d/%d: %s",
+                    type(exc).__name__, attempt + 1, retries, str(exc)
+                )
+                if attempt < retries - 1:
+                    backoff_time = backoff_factor * (2 ** attempt)
+                    logger.debug("Retrying async request in %.2f seconds...", backoff_time)
+                    await asyncio.sleep(backoff_time)
+                else:
+                    logger.error("Maximum async retries reached. Raising exception.")
+                    raise
+
+            except _UNDELIVERED as exc:
+                # Never got a connection, so nothing can have been duplicated.
+                logger.warning(
+                    "%s on async attempt %d/%d: %s",
+                    type(exc).__name__, attempt + 1, retries, str(exc)
+                )
                 if attempt < retries - 1:
                     backoff_time = backoff_factor * (2 ** attempt)
                     logger.debug("Retrying async request in %.2f seconds...", backoff_time)

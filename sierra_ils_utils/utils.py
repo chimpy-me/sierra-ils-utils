@@ -60,6 +60,10 @@ async def v6_create_list_query(
             f"{endpoint}/query",
             params={"offset": offset, "limit": query_limit},
             json=query,
+            # Sierra expresses Create List queries as POST, but this is a read:
+            # replaying it cannot create or mutate anything, so it opts back in
+            # to the retry policy that method alone would deny it.
+            idempotent=True,
         )
         response.raise_for_status()
 

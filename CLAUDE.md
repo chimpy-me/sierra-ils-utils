@@ -34,6 +34,14 @@ uv build
 - The client maintains separate sync and async httpx clients internally
 - Token management is thread-safe (sync) and async-lock protected (async)
 - Custom httpx clients can be injected for caching (e.g., hishel)
+- Retries are gated on whether a request could have been *processed*, not just
+  on the exception type. `ConnectError`/`ConnectTimeout`/`PoolTimeout` never
+  reached Sierra, so they retry on any method. `ReadTimeout`/`WriteTimeout`/
+  `ReadError`/`WriteError`/`RemoteProtocolError` and 5xx responses leave the
+  outcome unknown, so they retry only when replaying is safe: an idempotent
+  method (RFC 9110), or an explicit `idempotent=True`. Sierra expresses Create
+  List queries as POST, so `v6_create_list_query` passes that flag -- any other
+  read-shaped POST must too, or it silently loses its retries
 - `SierraAPI` is an alias for `SierraRESTClient`
 - Supports both sync and async context managers (`with` / `async with`)
 
