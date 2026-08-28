@@ -11,6 +11,15 @@ import httpx
 # Module-level logger
 logger = logging.getLogger(__name__)
 
+
+def _validate_retry_knobs(retries: int, backoff_factor: float) -> None:
+    """`retries` counts total attempts, so anything under 1 would run the
+    attempt loop zero times and fall off the end returning None."""
+    if retries < 1:
+        raise ValueError(f"retries must be at least 1, got {retries!r}")
+    if backoff_factor < 0:
+        raise ValueError(f"backoff_factor must not be negative, got {backoff_factor!r}")
+
 class SierraRESTClient:
     """
     AKA: SierraAPI
@@ -64,6 +73,12 @@ class SierraRESTClient:
         self.token_expiry: float = 0
         self._async_lock: asyncio.Lock = asyncio.Lock()
         self._thread_lock: threading.Lock = threading.Lock()
+        if max_retries < 1:
+            raise ValueError(f"max_retries must be at least 1, got {max_retries!r}")
+        if backoff_factor < 0:
+            raise ValueError(
+                f"backoff_factor must not be negative, got {backoff_factor!r}"
+            )
         self.max_retries: int = max_retries
         self.backoff_factor: float = backoff_factor
 
@@ -147,8 +162,11 @@ class SierraRESTClient:
         Make a synchronous (blocking) request with retry and backoff logic,
         including handling of transient 5xx errors.
         """
-        retries = retries or self.max_retries
-        backoff_factor = backoff_factor or self.backoff_factor
+        retries = self.max_retries if retries is None else retries
+        backoff_factor = (
+            self.backoff_factor if backoff_factor is None else backoff_factor
+        )
+        _validate_retry_knobs(retries, backoff_factor)
 
         for attempt in range(retries):
             try:
@@ -222,8 +240,11 @@ class SierraRESTClient:
         Make an asynchronous request with retry and backoff logic,
         including handling of transient 5xx errors.
         """
-        retries = retries or self.max_retries
-        backoff_factor = backoff_factor or self.backoff_factor
+        retries = self.max_retries if retries is None else retries
+        backoff_factor = (
+            self.backoff_factor if backoff_factor is None else backoff_factor
+        )
+        _validate_retry_knobs(retries, backoff_factor)
 
         for attempt in range(retries):
             try:
