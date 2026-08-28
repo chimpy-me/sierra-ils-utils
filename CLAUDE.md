@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 
 ## Project Overview
 
-**sierra-ils-utils** is a Python library that wraps httpx to provide convenient methods for interacting with the Sierra ILS (Integrated Library System) REST API v6. The library handles OAuth2 client credentials authentication automatically and includes configurable retry/backoff logic.
+**sierra-ils-utils** is a Python library that wraps httpx2 to provide convenient methods for interacting with the Sierra ILS (Integrated Library System) REST API v6. The library handles OAuth2 client credentials authentication automatically and includes configurable retry/backoff logic.
 
 ## Key Components
 
@@ -31,9 +31,9 @@ uv build
 
 ## Architecture Notes
 
-- The client maintains separate sync and async httpx clients internally
+- The client maintains separate sync and async httpx2 clients internally
 - Token management is thread-safe (sync) and async-lock protected (async)
-- Custom httpx clients can be injected for caching (e.g., hishel)
+- Custom httpx2 clients can be injected for caching
 - Retries are gated on whether a request could have been *processed*, not just
   on the exception type. `ConnectError`/`ConnectTimeout`/`PoolTimeout` never
   reached Sierra, so they retry on any method. `ReadTimeout`/`WriteTimeout`/
@@ -47,7 +47,18 @@ uv build
 
 ## Testing
 
-Tests use `pytest` with `respx` for HTTP mocking. Run with `uv run pytest`.
+Tests use `pytest` with `tests/mockx.py` for HTTP mocking. Run with `uv run pytest`.
+
+`mockx` is a local stand-in for `respx`, which has no httpx2 support (0.23.1
+still declares `httpx>=0.25.0` only) and mocks at the httpx transport layer. It
+covers the slice of respx's API this suite uses and keeps the same call shape,
+so tests read as they did before.
+
+One trap worth knowing: a mock that resolves without ever suspending makes any
+concurrency assertion vacuous -- the first caller always finishes before the
+second starts, so the token-stampede tests pass even with both locks deleted.
+`mockx`'s async handler yields and awaits an async `side_effect` for exactly
+this reason. Verify such a test by deleting the lock and watching it go red.
 
 ## TODO / Planned Improvements
 

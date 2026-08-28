@@ -9,7 +9,7 @@
 > Start with [Get Started](https://chimpy-me.github.io/sierra-ils-utils/tutorials/getting-started/)
 > or dive into the [Quirks Catalog](https://chimpy-me.github.io/sierra-ils-utils/reference/quirks/).
 
-A Python wrapper around [HTTPX](https://www.python-httpx.org/) for working with the Sierra ILS REST API.
+A Python wrapper around [HTTPX2](https://github.com/pydantic/httpx2) for working with the Sierra ILS REST API.
 
 ## Features
 
@@ -18,7 +18,7 @@ A Python wrapper around [HTTPX](https://www.python-httpx.org/) for working with 
 - **Token management** - Automatically refreshes tokens when expired or on 401 responses
 - **Retry logic** - Configurable retries with exponential backoff for 5xx errors and timeouts
 - **Context manager support** - Use `with` or `async with` for automatic resource cleanup
-- **Custom client injection** - Inject your own httpx client (e.g., for caching with hishel)
+- **Custom client injection** - Inject your own httpx2 client
 - **Type hints** - Full type annotations with `py.typed` marker for IDE support
 
 ## Installation
@@ -83,14 +83,14 @@ client = SierraRESTClient(
 
 ### Custom Client Injection
 
-You can inject a custom httpx client for advanced use cases like caching:
+You can inject a custom httpx2 client for advanced use cases like caching:
 
 ```python
-import httpx
+import httpx2
 from sierra_ils_utils import SierraRESTClient
 
 # Example: custom client with different timeout
-custom_client = httpx.Client(
+custom_client = httpx2.Client(
     base_url="https://catalog.library.org/iii/sierra-api/v6/",
     timeout=60.0
 )

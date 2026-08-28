@@ -9,10 +9,10 @@ went from "retried" to "raised".
 
 from __future__ import annotations
 
-import httpx
+import httpx2
 import pytest
-import respx
-from httpx import Response
+import mockx
+from httpx2 import Response
 
 from sierra_ils_utils import SierraRESTClient
 from sierra_ils_utils.utils import v6_create_list_query
@@ -33,17 +33,17 @@ def _client() -> SierraRESTClient:
 
 
 def _token_and_record():
-    respx.post(TOKEN_URL).mock(
+    mockx.post(TOKEN_URL).mock(
         return_value=Response(200, json={"access_token": "TOK", "expires_in": 3600})
     )
-    respx.get(RECORD_URL).mock(return_value=Response(200, json={"id": 1}))
+    mockx.get(RECORD_URL).mock(return_value=Response(200, json={"id": 1}))
 
 
 @pytest.mark.asyncio
 async def test_query_post_retries_a_5xx():
-    with respx.mock:
+    with mockx.mock:
         _token_and_record()
-        query_route = respx.post(QUERY_URL)
+        query_route = mockx.post(QUERY_URL)
         query_route.side_effect = [
             Response(503),
             Response(200, json={"total": 1, "entries": [{"link": RECORD_URL}]}),
@@ -61,11 +61,11 @@ async def test_query_post_retries_a_5xx():
 
 @pytest.mark.asyncio
 async def test_query_post_retries_a_read_timeout():
-    with respx.mock:
+    with mockx.mock:
         _token_and_record()
-        query_route = respx.post(QUERY_URL)
+        query_route = mockx.post(QUERY_URL)
         query_route.side_effect = [
-            httpx.ReadTimeout("timeout"),
+            httpx2.ReadTimeout("timeout"),
             Response(200, json={"total": 1, "entries": [{"link": RECORD_URL}]}),
             Response(200, json={"total": 0, "entries": []}),
         ]

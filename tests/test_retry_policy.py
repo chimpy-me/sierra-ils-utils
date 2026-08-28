@@ -24,10 +24,10 @@ caller says so explicitly -- Sierra expresses queries as POST, so
 
 from __future__ import annotations
 
-import httpx
+import httpx2
 import pytest
-import respx
-from httpx import Response
+import mockx
+from httpx2 import Response
 
 from sierra_ils_utils import SierraRESTClient
 
@@ -38,7 +38,7 @@ ENDPOINT_URL = f"{BASE_URL}{ENDPOINT}"
 
 
 def _token():
-    respx.post(TOKEN_URL).mock(
+    mockx.post(TOKEN_URL).mock(
         return_value=Response(200, json={"access_token": "TOK", "expires_in": 3600})
     )
 
@@ -56,16 +56,16 @@ def _client(**kwargs) -> SierraRESTClient:
 @pytest.mark.parametrize(
     "exc",
     [
-        httpx.ConnectError("no route to host"),
-        httpx.ConnectTimeout("connect timed out"),
-        httpx.PoolTimeout("pool exhausted"),
+        httpx2.ConnectError("no route to host"),
+        httpx2.ConnectTimeout("connect timed out"),
+        httpx2.PoolTimeout("pool exhausted"),
     ],
     ids=["ConnectError", "ConnectTimeout", "PoolTimeout"],
 )
 def test_undelivered_failures_are_retried_on_a_read(exc):
-    with respx.mock:
+    with mockx.mock:
         _token()
-        route = respx.get(ENDPOINT_URL)
+        route = mockx.get(ENDPOINT_URL)
         route.side_effect = [exc, Response(200, json={"ok": 1})]
 
         client = _client()
@@ -76,14 +76,14 @@ def test_undelivered_failures_are_retried_on_a_read(exc):
 
 @pytest.mark.parametrize(
     "exc",
-    [httpx.ConnectError("no route to host"), httpx.PoolTimeout("pool exhausted")],
+    [httpx2.ConnectError("no route to host"), httpx2.PoolTimeout("pool exhausted")],
     ids=["ConnectError", "PoolTimeout"],
 )
 def test_undelivered_failures_are_retried_even_on_a_write(exc):
     """Nothing reached Sierra, so replaying cannot duplicate anything."""
-    with respx.mock:
+    with mockx.mock:
         _token()
-        route = respx.post(ENDPOINT_URL)
+        route = mockx.post(ENDPOINT_URL)
         route.side_effect = [exc, Response(200, json={"id": 1})]
 
         client = _client()
@@ -96,10 +96,10 @@ def test_undelivered_failures_are_retried_even_on_a_write(exc):
 
 
 def test_read_timeout_is_retried_on_an_idempotent_method():
-    with respx.mock:
+    with mockx.mock:
         _token()
-        route = respx.get(ENDPOINT_URL)
-        route.side_effect = [httpx.ReadTimeout("timeout"), Response(200, json={"ok": 1})]
+        route = mockx.get(ENDPOINT_URL)
+        route.side_effect = [httpx2.ReadTimeout("timeout"), Response(200, json={"ok": 1})]
 
         client = _client()
         assert client.request("GET", ENDPOINT).status_code == 200
@@ -109,16 +109,16 @@ def test_read_timeout_is_retried_on_an_idempotent_method():
 
 def test_read_timeout_is_not_replayed_on_a_write():
     """The POST may already have created a record; retrying could duplicate it."""
-    with respx.mock:
+    with mockx.mock:
         _token()
-        route = respx.post(ENDPOINT_URL)
+        route = mockx.post(ENDPOINT_URL)
         route.side_effect = [
-            httpx.ReadTimeout("timeout"),
+            httpx2.ReadTimeout("timeout"),
             Response(200, json={"id": "SECOND CREATE"}),
         ]
 
         client = _client(max_retries=3)
-        with pytest.raises(httpx.ReadTimeout):
+        with pytest.raises(httpx2.ReadTimeout):
             client.request("POST", ENDPOINT)
 
         assert route.call_count == 1, (
@@ -130,10 +130,10 @@ def test_read_timeout_is_not_replayed_on_a_write():
 
 def test_a_write_can_opt_in_to_replay():
     """Sierra expresses queries as POST; those are reads and may be retried."""
-    with respx.mock:
+    with mockx.mock:
         _token()
-        route = respx.post(ENDPOINT_URL)
-        route.side_effect = [httpx.ReadTimeout("timeout"), Response(200, json={"ok": 1})]
+        route = mockx.post(ENDPOINT_URL)
+        route.side_effect = [httpx2.ReadTimeout("timeout"), Response(200, json={"ok": 1})]
 
         client = _client()
         response = client.request("POST", ENDPOINT, idempotent=True)
@@ -147,9 +147,9 @@ def test_a_write_can_opt_in_to_replay():
 
 
 def test_5xx_is_retried_on_an_idempotent_method():
-    with respx.mock:
+    with mockx.mock:
         _token()
-        route = respx.get(ENDPOINT_URL)
+        route = mockx.get(ENDPOINT_URL)
         route.side_effect = [Response(503), Response(200, json={"ok": 1})]
 
         client = _client()
@@ -160,9 +160,9 @@ def test_5xx_is_retried_on_an_idempotent_method():
 
 def test_5xx_is_not_replayed_on_a_write():
     """A 500 can land after the record was written."""
-    with respx.mock:
+    with mockx.mock:
         _token()
-        route = respx.post(ENDPOINT_URL)
+        route = mockx.post(ENDPOINT_URL)
         route.side_effect = [Response(503), Response(200, json={"id": "SECOND CREATE"})]
 
         client = _client(max_retries=3)
@@ -176,9 +176,9 @@ def test_5xx_is_not_replayed_on_a_write():
 
 
 def test_5xx_on_a_write_is_retried_when_opted_in():
-    with respx.mock:
+    with mockx.mock:
         _token()
-        route = respx.post(ENDPOINT_URL)
+        route = mockx.post(ENDPOINT_URL)
         route.side_effect = [Response(503), Response(200, json={"ok": 1})]
 
         client = _client()
@@ -193,9 +193,9 @@ def test_5xx_on_a_write_is_retried_when_opted_in():
 def test_401_refresh_still_replays_a_write():
     """A 401 is rejected at auth, before Sierra processes anything, so the
     single refresh-and-retry stays safe for any method."""
-    with respx.mock:
+    with mockx.mock:
         _token()
-        route = respx.post(ENDPOINT_URL)
+        route = mockx.post(ENDPOINT_URL)
         route.side_effect = [Response(401), Response(200, json={"id": 1})]
 
         client = _client()
@@ -209,10 +209,10 @@ def test_401_refresh_still_replays_a_write():
 
 @pytest.mark.asyncio
 async def test_async_undelivered_failure_is_retried_on_a_write():
-    with respx.mock:
+    with mockx.mock:
         _token()
-        route = respx.post(ENDPOINT_URL)
-        route.side_effect = [httpx.ConnectError("boom"), Response(200, json={"ok": 1})]
+        route = mockx.post(ENDPOINT_URL)
+        route.side_effect = [httpx2.ConnectError("boom"), Response(200, json={"ok": 1})]
 
         client = _client()
         assert (await client.async_request("POST", ENDPOINT)).status_code == 200
@@ -222,13 +222,13 @@ async def test_async_undelivered_failure_is_retried_on_a_write():
 
 @pytest.mark.asyncio
 async def test_async_read_timeout_is_not_replayed_on_a_write():
-    with respx.mock:
+    with mockx.mock:
         _token()
-        route = respx.post(ENDPOINT_URL)
-        route.side_effect = [httpx.ReadTimeout("timeout"), Response(200, json={"ok": 1})]
+        route = mockx.post(ENDPOINT_URL)
+        route.side_effect = [httpx2.ReadTimeout("timeout"), Response(200, json={"ok": 1})]
 
         client = _client()
-        with pytest.raises(httpx.ReadTimeout):
+        with pytest.raises(httpx2.ReadTimeout):
             await client.async_request("POST", ENDPOINT)
 
         assert route.call_count == 1
@@ -237,9 +237,9 @@ async def test_async_read_timeout_is_not_replayed_on_a_write():
 
 @pytest.mark.asyncio
 async def test_async_5xx_is_not_replayed_on_a_write():
-    with respx.mock:
+    with mockx.mock:
         _token()
-        route = respx.post(ENDPOINT_URL)
+        route = mockx.post(ENDPOINT_URL)
         route.side_effect = [Response(503), Response(200, json={"ok": 1})]
 
         client = _client()
