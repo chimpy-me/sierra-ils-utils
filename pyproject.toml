@@ -1,7 +1,7 @@
 [project]
 name = "sierra-ils-utils"
 version = "0.1.0"
-description = "A wrapper around httpx for working with the Sierra ILS REST API"
+description = "A wrapper around httpx2 for working with the Sierra ILS REST API"
 readme = "README.md"
 license = "MIT"
 authors = [
@@ -9,7 +9,7 @@ authors = [
 ]
 requires-python = ">=3.10"
 dependencies = [
-    "httpx>=0.28.1,<0.29.0",
+    "httpx2>=2.12.0,<3.0.0",
 ]
 
 [project.optional-dependencies]
@@ -22,7 +22,6 @@ marc = [
 test = [
     "pytest>=8.3.4",
     "pytest-asyncio>=0.25.0",
-    "respx>=0.22.0",
 ]
 dev = [
     "sierra-ils-utils[marc,test]",

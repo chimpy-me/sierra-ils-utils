@@ -14,9 +14,9 @@ loudly rather than reinterpreted or allowed to return None.
 
 from __future__ import annotations
 
-import respx
+import mockx
 import pytest
-from httpx import Response
+from httpx2 import Response
 
 from sierra_ils_utils import SierraRESTClient
 
@@ -27,10 +27,10 @@ ENDPOINT_URL = f"{BASE_URL}{ENDPOINT}"
 
 
 def _mock_happy_path():
-    respx.post(TOKEN_URL).mock(
+    mockx.post(TOKEN_URL).mock(
         return_value=Response(200, json={"access_token": "TOK", "expires_in": 3600})
     )
-    return respx.get(ENDPOINT_URL).mock(return_value=Response(200, json={"ok": 1}))
+    return mockx.get(ENDPOINT_URL).mock(return_value=Response(200, json={"ok": 1}))
 
 
 def _client(**kwargs) -> SierraRESTClient:
@@ -49,7 +49,7 @@ def test_max_retries_below_one_is_rejected_at_construction():
 
 def test_request_never_returns_none():
     """Whatever the knobs say, a returning call returns a Response."""
-    with respx.mock:
+    with mockx.mock:
         _mock_happy_path()
         client = _client(max_retries=1)
         response = client.request("GET", ENDPOINT)
@@ -60,7 +60,7 @@ def test_request_never_returns_none():
 
 @pytest.mark.asyncio
 async def test_async_request_never_returns_none():
-    with respx.mock:
+    with mockx.mock:
         _mock_happy_path()
         client = _client(max_retries=1)
         response = await client.async_request("GET", ENDPOINT)
@@ -73,7 +73,7 @@ async def test_async_request_never_returns_none():
 
 def test_per_call_retries_of_zero_is_rejected_not_silently_replaced():
     """Today `retries=0` is falsy and quietly becomes max_retries."""
-    with respx.mock:
+    with mockx.mock:
         _mock_happy_path()
         client = _client()
         with pytest.raises(ValueError, match="retries"):
@@ -83,11 +83,11 @@ def test_per_call_retries_of_zero_is_rejected_not_silently_replaced():
 
 def test_per_call_retries_of_one_makes_exactly_one_attempt():
     """A 5xx with retries=1 must not be retried up to max_retries."""
-    with respx.mock:
-        respx.post(TOKEN_URL).mock(
+    with mockx.mock:
+        mockx.post(TOKEN_URL).mock(
             return_value=Response(200, json={"access_token": "TOK", "expires_in": 3600})
         )
-        route = respx.get(ENDPOINT_URL).mock(return_value=Response(503))
+        route = mockx.get(ENDPOINT_URL).mock(return_value=Response(503))
 
         client = _client(max_retries=5, backoff_factor=0.0)
         response = client.request("GET", ENDPOINT, retries=1)
@@ -110,11 +110,11 @@ def test_per_call_backoff_factor_of_zero_is_honoured_not_replaced(monkeypatch):
         "sierra_ils_utils.sierra_rest_client.time.sleep", lambda s: slept.append(s)
     )
 
-    with respx.mock:
-        respx.post(TOKEN_URL).mock(
+    with mockx.mock:
+        mockx.post(TOKEN_URL).mock(
             return_value=Response(200, json={"access_token": "TOK", "expires_in": 3600})
         )
-        respx.get(ENDPOINT_URL).mock(return_value=Response(503))
+        mockx.get(ENDPOINT_URL).mock(return_value=Response(503))
 
         client = _client(max_retries=3, backoff_factor=10.0)
         client.request("GET", ENDPOINT, backoff_factor=0.0)
@@ -127,7 +127,7 @@ def test_per_call_backoff_factor_of_zero_is_honoured_not_replaced(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_async_per_call_retries_of_zero_is_rejected():
-    with respx.mock:
+    with mockx.mock:
         _mock_happy_path()
         client = _client()
         with pytest.raises(ValueError, match="retries"):

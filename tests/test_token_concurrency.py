@@ -16,9 +16,9 @@ import asyncio
 import threading
 import time
 
-import respx
+import mockx
 import pytest
-from httpx import Response
+from httpx2 import Response
 
 from sierra_ils_utils import SierraRESTClient
 
@@ -47,28 +47,28 @@ def _routes_sync(latency: float = TOKEN_LATENCY):
         time.sleep(latency)
         return Response(200, json=_TOKEN_BODY)
 
-    token = respx.post(TOKEN_URL)
+    token = mockx.post(TOKEN_URL)
     token.side_effect = issue_token
-    respx.get(ENDPOINT_URL).mock(return_value=Response(200, json={"ok": 1}))
+    mockx.get(ENDPOINT_URL).mock(return_value=Response(200, json={"ok": 1}))
     return token
 
 
 def _routes_async(latency: float = TOKEN_LATENCY):
     """The async equivalent -- and the suspension point is the whole point.
 
-    respx resolves a plain mock without ever awaiting, so coroutines never
+    A plain mock resolves without ever awaiting, so coroutines never
     interleave and a stampede cannot happen: written against an instant mock
-    these tests pass with both locks deleted. An async side_effect (respx does
-    await one) restores the yield a real network call would give.
+    these tests pass with both locks deleted. An async side_effect (mockx
+    awaits one, as respx did) restores the yield a real network call gives.
     """
 
     async def issue_token(_request):
         await asyncio.sleep(latency)
         return Response(200, json=_TOKEN_BODY)
 
-    token = respx.post(TOKEN_URL)
+    token = mockx.post(TOKEN_URL)
     token.side_effect = issue_token
-    respx.get(ENDPOINT_URL).mock(return_value=Response(200, json={"ok": 1}))
+    mockx.get(ENDPOINT_URL).mock(return_value=Response(200, json={"ok": 1}))
     return token
 
 
@@ -80,7 +80,7 @@ def _client() -> SierraRESTClient:
 
 @pytest.mark.asyncio
 async def test_concurrent_cold_start_fetches_one_token_async():
-    with respx.mock:
+    with mockx.mock:
         token_route = _routes_async()
         client = _client()
 
@@ -97,7 +97,7 @@ async def test_concurrent_cold_start_fetches_one_token_async():
 
 
 def test_concurrent_cold_start_fetches_one_token_sync():
-    with respx.mock:
+    with mockx.mock:
         token_route = _routes_sync()
         client = _client()
 
@@ -131,7 +131,7 @@ def test_concurrent_cold_start_fetches_one_token_sync():
 @pytest.mark.asyncio
 async def test_concurrent_expired_token_refreshes_once_async():
     """The same guard has to hold when an in-flight token goes stale."""
-    with respx.mock:
+    with mockx.mock:
         token_route = _routes_async()
         client = _client()
 

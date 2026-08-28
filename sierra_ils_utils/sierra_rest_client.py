@@ -6,7 +6,7 @@ import threading
 import time
 from typing import Any
 
-import httpx
+import httpx2
 
 # Module-level logger
 logger = logging.getLogger(__name__)
@@ -19,19 +19,19 @@ _IDEMPOTENT_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "PUT", "DELETE"})
 # The connection was never established, so Sierra never saw the request.
 # Replaying it cannot duplicate anything, whatever the method.
 _UNDELIVERED = (
-    httpx.ConnectError,
-    httpx.ConnectTimeout,
-    httpx.PoolTimeout,
+    httpx2.ConnectError,
+    httpx2.ConnectTimeout,
+    httpx2.PoolTimeout,
 )
 
 # The request went out but we never learned what happened to it. Sierra may
 # have processed it. Only replay when replaying is safe.
 _OUTCOME_UNKNOWN = (
-    httpx.ReadTimeout,
-    httpx.WriteTimeout,
-    httpx.ReadError,
-    httpx.WriteError,
-    httpx.RemoteProtocolError,
+    httpx2.ReadTimeout,
+    httpx2.WriteTimeout,
+    httpx2.ReadError,
+    httpx2.WriteError,
+    httpx2.RemoteProtocolError,
 )
 
 
@@ -97,8 +97,8 @@ class SierraRESTClient:
         max_retries: int = 3,
         backoff_factor: float = 1.0,
         timeout: float = 30.0,
-        sync_client: httpx.Client | None = None,
-        async_client: httpx.AsyncClient | None = None,
+        sync_client: httpx2.Client | None = None,
+        async_client: httpx2.AsyncClient | None = None,
         **kwargs: Any,
     ) -> None:
         self.client_id: str = client_id
@@ -118,15 +118,15 @@ class SierraRESTClient:
 
         # Initialize clients with base_url
         # (one for synchronous/blocking requests)
-        self._sync_client: httpx.Client = sync_client or httpx.Client(
+        self._sync_client: httpx2.Client = sync_client or httpx2.Client(
             base_url=base_url,
             timeout=timeout,
             **kwargs,
         )
         # (and one for asynchronous/non-blocking requests)
-        self._async_client: httpx.AsyncClient = async_client or httpx.AsyncClient(
+        self._async_client: httpx2.AsyncClient = async_client or httpx2.AsyncClient(
             base_url=base_url,
-            timeout=httpx.Timeout(timeout),
+            timeout=httpx2.Timeout(timeout),
             **kwargs,
         )
 
@@ -192,7 +192,7 @@ class SierraRESTClient:
         backoff_factor: float | None = None,
         idempotent: bool | None = None,
         **kwargs: Any,
-    ) -> httpx.Response:
+    ) -> httpx2.Response:
         """
         Make a synchronous (blocking) request with retry and backoff logic,
         including handling of transient 5xx errors.
@@ -304,7 +304,7 @@ class SierraRESTClient:
         backoff_factor: float | None = None,
         idempotent: bool | None = None,
         **kwargs: Any,
-    ) -> httpx.Response:
+    ) -> httpx2.Response:
         """
         Make an asynchronous request with retry and backoff logic,
         including handling of transient 5xx errors.

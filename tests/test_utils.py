@@ -1,6 +1,6 @@
 import pytest
-import respx
-from httpx import Response
+import mockx
+from httpx2 import Response
 from unittest.mock import MagicMock, AsyncMock
 from sierra_ils_utils import SierraRESTClient
 from sierra_ils_utils.utils import get_max_record_id, v6_create_list_query
@@ -170,14 +170,14 @@ class TestV6CreateListQuery:
         item1_url = f"{base_url}v6/items/12345"
         item2_url = f"{base_url}v6/items/12346"
 
-        with respx.mock:
+        with mockx.mock:
             # Mock token endpoint
-            respx.post(token_url).mock(
+            mockx.post(token_url).mock(
                 return_value=Response(200, json={"access_token": "FAKE_TOKEN", "expires_in": 3600})
             )
 
             # Mock query endpoint - returns links to items
-            respx.post(query_url).mock(
+            mockx.post(query_url).mock(
                 return_value=Response(200, json={
                     "total": 2,
                     "entries": [
@@ -188,10 +188,10 @@ class TestV6CreateListQuery:
             )
 
             # Mock individual item fetches
-            respx.get(item1_url).mock(
+            mockx.get(item1_url).mock(
                 return_value=Response(200, json={"id": "12345", "barcode": "A000001"})
             )
-            respx.get(item2_url).mock(
+            mockx.get(item2_url).mock(
                 return_value=Response(200, json={"id": "12346", "barcode": "A000002"})
             )
 
@@ -228,12 +228,12 @@ class TestV6CreateListQuery:
         token_url = f"{base_url}token"
         query_url = f"{base_url}items/query"
 
-        with respx.mock:
-            respx.post(token_url).mock(
+        with mockx.mock:
+            mockx.post(token_url).mock(
                 return_value=Response(200, json={"access_token": "FAKE_TOKEN", "expires_in": 3600})
             )
 
-            respx.post(query_url).mock(
+            mockx.post(query_url).mock(
                 return_value=Response(200, json={"total": 0, "entries": []})
             )
 
@@ -258,14 +258,14 @@ class TestV6CreateListQuery:
         token_url = f"{base_url}token"
         query_url = f"{base_url}items/query"
 
-        with respx.mock:
-            respx.post(token_url).mock(
+        with mockx.mock:
+            mockx.post(token_url).mock(
                 return_value=Response(200, json={"access_token": "FAKE_TOKEN", "expires_in": 3600})
             )
 
             # First query returns 2 items (at limit)
             # Second query returns 1 item (less than limit, indicating end)
-            query_route = respx.post(query_url)
+            query_route = mockx.post(query_url)
             query_route.side_effect = [
                 Response(200, json={
                     "entries": [
@@ -281,13 +281,13 @@ class TestV6CreateListQuery:
             ]
 
             # Mock individual item fetches
-            respx.get(f"{base_url}v6/items/1").mock(
+            mockx.get(f"{base_url}v6/items/1").mock(
                 return_value=Response(200, json={"id": "1"})
             )
-            respx.get(f"{base_url}v6/items/2").mock(
+            mockx.get(f"{base_url}v6/items/2").mock(
                 return_value=Response(200, json={"id": "2"})
             )
-            respx.get(f"{base_url}v6/items/3").mock(
+            mockx.get(f"{base_url}v6/items/3").mock(
                 return_value=Response(200, json={"id": "3"})
             )
 
@@ -319,18 +319,18 @@ class TestV6CreateListQuery:
         query_url = f"{base_url}bibs/query"
         bib_url = f"{base_url}v6/bibs/999"
 
-        with respx.mock:
-            respx.post(token_url).mock(
+        with mockx.mock:
+            mockx.post(token_url).mock(
                 return_value=Response(200, json={"access_token": "FAKE_TOKEN", "expires_in": 3600})
             )
 
-            respx.post(query_url).mock(
+            mockx.post(query_url).mock(
                 return_value=Response(200, json={
                     "entries": [{"link": bib_url}]
                 })
             )
 
-            respx.get(bib_url).mock(
+            mockx.get(bib_url).mock(
                 return_value=Response(200, json={"id": "999", "title": "Test Book"})
             )
 
@@ -358,20 +358,20 @@ class TestV6CreateListQuery:
         token_url = f"{base_url}token"
         query_url = f"{base_url}items/query"
 
-        with respx.mock:
-            respx.post(token_url).mock(
+        with mockx.mock:
+            mockx.post(token_url).mock(
                 return_value=Response(200, json={"access_token": "FAKE_TOKEN", "expires_in": 3600})
             )
 
             # Return 10 items
             entries = [{"link": f"{base_url}v6/items/{i}"} for i in range(10)]
-            respx.post(query_url).mock(
+            mockx.post(query_url).mock(
                 return_value=Response(200, json={"entries": entries})
             )
 
             # Mock all item fetches
             for i in range(10):
-                respx.get(f"{base_url}v6/items/{i}").mock(
+                mockx.get(f"{base_url}v6/items/{i}").mock(
                     return_value=Response(200, json={"id": str(i)})
                 )
 
@@ -400,19 +400,19 @@ class TestV6CreateListQuery:
         query_url = f"{base_url}items/query"
         item_url = f"{base_url}v6/items/123"
 
-        with respx.mock:
-            respx.post(token_url).mock(
+        with mockx.mock:
+            mockx.post(token_url).mock(
                 return_value=Response(200, json={"access_token": "FAKE_TOKEN", "expires_in": 3600})
             )
 
-            respx.post(query_url).mock(
+            mockx.post(query_url).mock(
                 return_value=Response(200, json={
                     "entries": [{"link": item_url}]
                 })
             )
 
             # Capture the GET request to verify params
-            get_route = respx.get(item_url).mock(
+            get_route = mockx.get(item_url).mock(
                 return_value=Response(200, json={"id": "123"})
             )
 

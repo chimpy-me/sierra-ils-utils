@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import inspect
 
-import respx
+import mockx
 import pytest
-from httpx import Response
+from httpx2 import Response
 
 from sierra_ils_utils import SierraRESTClient
 from sierra_ils_utils.sierra_rest_client import SierraRESTClient as _Cls
@@ -48,8 +48,8 @@ def test_init_rejects_an_unexpected_positional_argument():
 
 def test_request_rejects_an_unexpected_positional_before_fetching_a_token():
     """A bad call must not burn a token fetch on its way to failing."""
-    with respx.mock:
-        token_route = respx.post(TOKEN_URL).mock(
+    with mockx.mock:
+        token_route = mockx.post(TOKEN_URL).mock(
             return_value=Response(200, json={"access_token": "TOK", "expires_in": 3600})
         )
         client = _client()
@@ -66,8 +66,8 @@ def test_request_rejects_an_unexpected_positional_before_fetching_a_token():
 
 @pytest.mark.asyncio
 async def test_async_request_rejects_an_unexpected_positional_before_fetching_a_token():
-    with respx.mock:
-        token_route = respx.post(TOKEN_URL).mock(
+    with mockx.mock:
+        token_route = mockx.post(TOKEN_URL).mock(
             return_value=Response(200, json={"access_token": "TOK", "expires_in": 3600})
         )
         client = _client()
