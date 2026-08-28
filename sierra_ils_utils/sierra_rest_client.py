@@ -21,10 +21,10 @@ class SierraRESTClient:
     This class provides methods for making authenticated HTTP requests to the 
     Sierra REST API:
     
-        - request(self, method, url, *args, **kwargs)
+        - request(self, method, url, **kwargs)
             Makes a synchronous (blocking) HTTP request to the API
         
-        - async_request(self, method, url, *args, **kwargs)
+        - async_request(self, method, url, **kwargs)
             Makes an asynchronous (non-blocking) HTTP request to the API
     
     These methods handle token-based authentication using client credentials
@@ -56,7 +56,6 @@ class SierraRESTClient:
         timeout: float = 30.0,
         sync_client: httpx.Client | None = None,
         async_client: httpx.AsyncClient | None = None,
-        *args: Any,
         **kwargs: Any,
     ) -> None:
         self.client_id: str = client_id
@@ -73,14 +72,12 @@ class SierraRESTClient:
         self._sync_client: httpx.Client = sync_client or httpx.Client(
             base_url=base_url,
             timeout=timeout,
-            *args,
             **kwargs,
         )
         # (and one for asynchronous/non-blocking requests)
         self._async_client: httpx.AsyncClient = async_client or httpx.AsyncClient(
             base_url=base_url,
             timeout=httpx.Timeout(timeout),
-            *args,
             **kwargs,
         )
 
@@ -141,7 +138,7 @@ class SierraRESTClient:
         self,
         method: str,
         url: str,
-        *args: Any,
+        *,
         retries: int | None = None,
         backoff_factor: float | None = None,
         **kwargs: Any,
@@ -170,14 +167,14 @@ class SierraRESTClient:
                     self.access_token[:8] + "..." if self.access_token else None
                 )
 
-                response = self._sync_client.request(method, url, *args, **kwargs)
+                response = self._sync_client.request(method, url, **kwargs)
 
                 # Check for 401 => force refresh token and retry once
                 if response.status_code == 401:
                     logger.warning("Got 401 on sync request. Refreshing token and retrying.")
                     self._get_new_token_sync(force=True)
                     kwargs["headers"]["Authorization"] = f"Bearer {self.access_token}"
-                    response = self._sync_client.request(method, url, *args, **kwargs)
+                    response = self._sync_client.request(method, url, **kwargs)
                     if response.status_code == 401:
                         logger.error("Still 401 after token refresh. Returning response.")
                         return response
@@ -216,7 +213,7 @@ class SierraRESTClient:
         self,
         method: str,
         url: str,
-        *args: Any,
+        *,
         retries: int | None = None,
         backoff_factor: float | None = None,
         **kwargs: Any,
@@ -244,14 +241,14 @@ class SierraRESTClient:
                     url,
                     self.access_token[:8] + "..." if self.access_token else None
                 )
-                response = await self._async_client.request(method, url, *args, **kwargs)
+                response = await self._async_client.request(method, url, **kwargs)
 
                 # -- Handle 401 (Unauthorized) => force refresh token --
                 if response.status_code == 401:
                     logger.warning("Got 401 on async request. Refreshing token and retrying.")
                     await self._get_new_token_async(force=True)
                     kwargs["headers"]["Authorization"] = f"Bearer {self.access_token}"
-                    response = await self._async_client.request(method, url, *args, **kwargs)
+                    response = await self._async_client.request(method, url, **kwargs)
                     if response.status_code == 401:
                         logger.error("Still 401 after async token refresh. Returning response.")
                         return response
