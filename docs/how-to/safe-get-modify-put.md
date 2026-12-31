@@ -53,8 +53,11 @@ response back: Sierra rejects ~9 read-only top-level fields (`id`, `homeLibrary`
 `updatedDate`, `createdDate`, `deleted`, …) with `400 Invalid JSON : field(s) unknown`.
 
 ```python
-resp = client.request("PUT", f"patrons/{record_num}", json={"varFields": varfields})
+resp = client.request("PUT", f"patrons/{record_num}", json={"varFields": varfields}, idempotent=False)
 ```
+
+`idempotent=False` stops the client from resending the write after a `5xx` or a timeout. A resend uses the copy you
+fetched in step 1, so it could erase an edit staff made since. If the write fails, start again from step 1.
 
 ## 4. Check for 204, not 200
 
@@ -79,6 +82,7 @@ else:
 - **Read-only fields** — step 3 sends only `varFields`, avoiding the `400`.
 - **204 not 200** — step 4 checks the right status and never parses an empty body.
 - **Ghost records** — step 4 treats a PUT `404` after a successful GET as a non-fatal skip.
+- **Resent writes** — step 3 sends the PUT once, so a retry can't overwrite a newer edit with your older copy.
 - **Don't send top-level `phones`** — it *appends* instead of replacing; manage phone data
   through varFields, which this recipe does by construction.
 
@@ -93,6 +97,7 @@ on every write and will always look "changed".
 **Underlying behavior (reference):**
 
 - [Write semantics → PUT varFields replaces per fieldTag group](../reference/quirks/write-semantics.md)
+- [Write semantics → Resending a failed `varFields` PUT](../reference/quirks/write-semantics.md)
 - [Reads & IDs → `fields=,` returns all fields](../reference/quirks/reads-and-ids.md)
 
 **Why this is necessary:**

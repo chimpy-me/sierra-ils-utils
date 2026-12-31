@@ -196,6 +196,10 @@ For a bulk read across an id span, still prefer a **range + `limit`**: one `id=[
 does the work of forty 50-id calls, and for MARC the two-phase `bibs/marc` range sweep (see *Change
 polling*). That advice is about per-request overhead, not about a cap. Don't push `limit` past ~2000.
 
+When the ids are scattered, as in a worklist, an enumerated list works well for full patron records too: 9,376 patrons
+with `fields=,` were read in under 2 minutes on production (2026-12-31), 100 ids per request, 4 requests at a time.
+All 9,376 came back.
+
 **How we know:** Probed against a production Sierra v6 deployment, 2026-07-28, on `items`, `volumes`,
 `bibs` and `bibs/marc`. Each surface was sent the same id set three ways, after a self-test that sent
 51 ids with an explicit `limit=50` and confirmed exactly 50 came back (so the probe could demonstrably

@@ -31,6 +31,10 @@ of is left untouched. Two consequences that look contradictory until you see the
 
 **Type:** By design.
 
+**Several groups can go in one `PUT`.** Put the full new contents of each group in the same `varFields` array; each
+is replaced independently. (Checked on one sierra-test patron, 2026-12-31: one message (`m`) and one note (`x`) added
+in a single `PUT`; every other tag kept its count.)
+
 ### Deleting a field
 
 Two routes, depending on the field:
@@ -147,6 +151,42 @@ if resp.status_code == 204:
 ```
 
 **How we know:** Every successful patron update across tens of thousands of records returned `204`.
+
+## An empty `expirationDate` is rejected: a blank date can't be put back
+
+**Behavior:** A patron's `expirationDate` can be changed but not cleared. Both `null` and `""` return `400`, and the
+stored date stays as it was.
+
+**Type:** Bug-or-quirk. `GET` returns patrons that have no expiration date, so the state is valid; `PUT` just can't
+create it.
+
+**How to handle:** Before a bulk date change, count the patrons with no `expirationDate`. An undo can restore
+everything else on those records, but not the blank date. Leave `expirationDate` out of the undo body for them.
+
+**How we know:** On sierra-test (2026-12-31), `{"expirationDate": null}` and `{"expirationDate": ""}` each returned
+`400` on a patron with a date, and the date read back unchanged. One patron was tested, twice.
+
+## Resending a failed `varFields` PUT can erase someone else's edit
+
+**Behavior:** HTTP calls `PUT` idempotent, so clients, including this one, resend it after a `5xx` or a read timeout.
+The resent body was built from your earlier `GET`. If staff saved a change to the same `fieldTag` group in between,
+the resend replaces the group without it. The same goes for any other key in the body, such as `expirationDate`.
+
+**Type:** By design. It follows from [group replacement](#put-varfields-replaces-per-fieldtag-group).
+
+**How to handle:** Send the write once, with `idempotent=False`. If it fails, `GET` the record again before deciding
+what to do: a timed-out write may have landed.
+
+```python
+resp = client.request("PUT", f"patrons/{record_num}", json=patch, idempotent=False)
+```
+
+Requests that never reached Sierra (such as a refused connection) are still retried, which is safe. Versions of this
+library without the `idempotent` argument resend after any `5xx` or timeout; pass `retries=1` there.
+
+**How we know:** From reading the client's retry code, and from a simulation (2026-12-31): a `503`, then a staff
+edit, then the resend, which erased the edit. **Not observed against a live Sierra.** A short gap between your `GET`
+and your `PUT` remains either way, because Sierra offers no conditional write.
 
 ## `fixedFields` PUT requires `label` beside `value`
 

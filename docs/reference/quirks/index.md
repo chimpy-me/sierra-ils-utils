@@ -33,6 +33,8 @@ Every quirk is a card with the same four lines:
 | PUT `varFields` replaces per `fieldTag` group (not whole-array, not merge) | By design | [Write semantics](write-semantics.md) |
 | `notes` is rejected on patron create; the same content writes as a `varFields` entry | Bug-or-quirk | [Write semantics](write-semantics.md) |
 | A successful PUT returns `204`, not `200` | By design | [Write semantics](write-semantics.md) |
+| An empty `expirationDate` is rejected (`400`) — a blank date can't be put back | Bug-or-quirk | [Write semantics](write-semantics.md) |
+| Resending a failed `varFields` PUT can erase someone else's edit | By design | [Write semantics](write-semantics.md) |
 | `fixedFields` PUT requires `label` beside `value` | By design | [Write semantics](write-semantics.md) |
 | PUT rejects ~9 read-only top-level fields | By design | [Write semantics](write-semantics.md) |
 | Empty `content` deletes a patron varField; blanks item/bib ones | By design | [Write semantics](write-semantics.md) |
