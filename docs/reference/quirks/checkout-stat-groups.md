@@ -10,7 +10,8 @@ Two fields affect it: `username` (a Sierra staff login) and `statgroup` (a stat 
 checkout they go in the JSON body of `POST /v6/patrons/checkout`. On checkin they go in the **query
 string** of `DELETE /v6/items/checkouts/{barcode}`.
 
-Sierra also records the stat group in **two places**, and they can disagree:
+Sierra records the stat group in **two places**. They disagree when you send `statgroup` without
+`username`:
 
 - the **transaction log** (`sierra_view.circ_trans.stat_group_code_num`), which circulation reports
   count from;
