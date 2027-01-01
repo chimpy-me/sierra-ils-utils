@@ -66,6 +66,7 @@ nav:
           - Scoped records (campus_code): reference/quirks/scoped-records.md
           - Patron validation (validate): reference/quirks/patron-validate.md
           - Staff user validation (users/validate): reference/quirks/users-validate.md
+          - Checkout & checkin stat groups: reference/quirks/checkout-stat-groups.md
   - Explanation:
       - Why writes have side effects: explanation/sierra-rest-thin-projection.md
       - Why MARC exports lose item data: explanation/marc-record-size-and-embedded-item-data.md

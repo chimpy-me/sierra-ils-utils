@@ -68,6 +68,9 @@ Every quirk is a card with the same four lines:
 | `validate` `caseSensitivity` defaults to `true` — rejects mixed-case identifiers | By design | [Patron validation](patron-validate.md) |
 | `validate` checks only the first 8 characters of the PIN | Bug-or-quirk | [Patron validation](patron-validate.md) |
 | `users/validate` takes lowercase `username`/`password`; camelCase reads as *missing* | Bug-or-quirk | [Staff user validation](users-validate.md) |
+| On checkout/checkin, `username` decides the stat group; `statgroup` is ignored when both are sent | Bug-or-quirk | [Checkout & checkin stat groups](checkout-stat-groups.md) |
+| `statgroup` alone reaches the transaction log, but sets the item record's stat group to `0` | Bug-or-quirk | [Checkout & checkin stat groups](checkout-stat-groups.md) |
+| An unknown `username` on checkout is rejected with `401` `code 113`, not a `400` | By design | [Checkout & checkin stat groups](checkout-stat-groups.md) |
 
 ## Discovering quirks yourself
 
