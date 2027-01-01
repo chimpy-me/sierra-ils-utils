@@ -169,7 +169,7 @@ uv run pytest -v
 
 ```python
 from sierra_ils_utils import __version__
-print(__version__)  # 0.1.0
+print(__version__)  # 0.2.0rc1
 ```
 
 ## License

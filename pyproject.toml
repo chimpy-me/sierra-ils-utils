@@ -1,6 +1,6 @@
 [project]
 name = "sierra-ils-utils"
-version = "0.1.0"
+version = "0.2.0rc1"
 description = "A wrapper around httpx2 for working with the Sierra ILS REST API"
 readme = "README.md"
 license = "MIT"
