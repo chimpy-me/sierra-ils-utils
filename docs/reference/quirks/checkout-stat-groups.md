@@ -6,6 +6,19 @@ the REST API. A stat group is the number Sierra attaches to each circulation tra
 pickup lockers and other machines that circulate through the API need it to be right, or their
 activity is counted under stat group `0` — nowhere.
 
+!!! tip "Bottom line"
+    **Send `username`, and only `username`.** Create one Sierra login for each place you want
+    counted separately, set that login's default stat group, and have the device send the login
+    name on every checkout and checkin.
+
+    - It is the only way to get the right stat group in **both** the transaction log and the item
+      record.
+    - Don't send `statgroup` with it. It is ignored.
+    - Never use a login whose default stat group is `0`. The `0` wins, and the transaction is
+      counted nowhere.
+    - If the device can't send a login, `statgroup` on its own still gets the transaction counted
+      in the log — but the item record will say `0`.
+
 Two fields affect it: `username` (a Sierra staff login) and `statgroup` (a stat group number). On
 checkout they go in the JSON body of `POST /v6/patrons/checkout`. On checkin they go in the **query
 string** of `DELETE /v6/items/checkouts/{barcode}`.
